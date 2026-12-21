@@ -1,5 +1,8 @@
 # Changelog
 
+### unreleased ###
+* Migrate Safe Browsing check to API v5, as v4 is deprecated by Google
+
 ### 1.6.2 ###
 * Properly escape some URL arguments in plugin links (#169)
 * Tested with PHP 8.5

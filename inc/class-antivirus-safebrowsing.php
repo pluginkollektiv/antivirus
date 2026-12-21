@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 class AntiVirus_SafeBrowsing extends AntiVirus {
 
 	/**
-	 * Pings the Safe Browsing API to see if the website is infected.
+	 * Pings the Safe Browsing API (v5) to see if the website is infected.
 	 */
 	public static function check_safe_browsing(): void {
 		// Check if API key is provided in config.
@@ -28,38 +28,12 @@ class AntiVirus_SafeBrowsing extends AntiVirus {
 			return;
 		}
 
-		// Request the API.
-		$response = wp_remote_post(
+		// Request the API (v5 Lookup API, JSON response).
+		$response = wp_remote_get(
 			sprintf(
-				'https://safebrowsing.googleapis.com/v4/threatMatches:find?key=%s',
-				$key
-			),
-			array(
-				'headers' => array(
-					'Content-Type' => 'application/json',
-				),
-				'body'    => wp_json_encode(
-					array(
-						'client'     => array(
-							'clientId'      => 'wpantivirus',
-							'clientVersion' => '1.6.2',
-						),
-						'threatInfo' => array(
-							'threatTypes'      => array(
-								'THREAT_TYPE_UNSPECIFIED',
-								'MALWARE',
-								'SOCIAL_ENGINEERING',
-								'UNWANTED_SOFTWARE',
-								'POTENTIALLY_HARMFUL_APPLICATION',
-							),
-							'platformTypes'    => array( 'ANY_PLATFORM' ),
-							'threatEntryTypes' => array( 'URL' ),
-							'threatEntries'    => array(
-								array( 'url' => get_bloginfo( 'url' ) ),
-							),
-						),
-					)
-				),
+				'https://safebrowsing.googleapis.com/v5/urls:search?key=%s&urls=%s&alt=json',
+				rawurlencode( $key ),
+				rawurlencode( get_bloginfo( 'url' ) )
 			)
 		);
 
@@ -73,8 +47,8 @@ class AntiVirus_SafeBrowsing extends AntiVirus {
 		$response_json = json_decode( wp_remote_retrieve_body( $response ), true );
 
 		if ( 200 === $response_code ) {
-			// Successful request.
-			if ( ! empty( $response_json ) ) {
+			// Successful request. A clean response contains no (or empty) threats list.
+			if ( ! empty( $response_json['threats'] ) ) {
 				// Send notification.
 				self::_send_warning_notification(
 					esc_html__( 'Safe Browsing Alert', 'antivirus' ),
