@@ -782,7 +782,7 @@ class AntiVirus {
 									<?php
 									printf(
 										'%1$s %2$s<br>%3$s',
-										esc_html__( 'Provide a custom key for the Google Safe Browsing API (v4).', 'antivirus' ),
+										esc_html__( 'Provide a custom key for the Google Safe Browsing API (v5).', 'antivirus' ),
 										wp_kses(
 											__( 'A key is <em>required</em> in order to use this check.', 'antivirus' ),
 											array( 'em' => array() )

@@ -35,11 +35,10 @@ class AntiVirus_Safebrowsing_Test extends AntiVirus_TestCase {
 				->andReturn( 'de_DE' );
 
 		// We capture the remote call to SafeBrowsing API and mock the response.
-		$response     = new stdClass();
-		$request_url  = null;
-		$request_data = null;
-		WP_Mock::userFunction( 'wp_remote_post' )
-				->with( Mockery::capture( $request_url ), Mockery::capture( $request_data ) )
+		$response    = new stdClass();
+		$request_url = null;
+		WP_Mock::userFunction( 'wp_remote_get' )
+				->with( Mockery::capture( $request_url ) )
 				->atLeast()
 				->once()
 				->andReturn( $response );
@@ -48,20 +47,22 @@ class AntiVirus_Safebrowsing_Test extends AntiVirus_TestCase {
 				->andReturnFalse();
 
 		/*
-		 * Case 1: Everything fine, receiving code 200 with empty JSON body on first call and threat response on second.
+		 * Case 1: Everything fine, receiving code 200 with no threats on first call and threat response on second.
 		 */
+		$threat_response = '{"threats":[{"url":"https://antivirus.pluginkollektiv.org/test/","threatTypes":["MALWARE"]}],"cacheDuration":"300s"}';
 		WP_Mock::userFunction( 'wp_remote_retrieve_response_code' )
 				->with( $response )
 				->andReturn( 200, 200, 200, 403, 400 );
 		WP_Mock::userFunction( 'wp_remote_retrieve_body' )
 				->with( $response )
 				->andReturn(
-					'{}',
-					'{"threatType":"MALWARE","platformType":"WINDOWS","threatEntryType": "URL","threat":{"url":"https://antivirus.pluginkollektiv.org/test/"},"threatEntryMetadata":{"entries":[{"key":"malware_threat_type","value":"landing"}]},"cacheDuration":"300.000s"}',
-					'{"threatType":"MALWARE","platformType":"WINDOWS","threatEntryType": "URL","threat":{"url":"https://antivirus.pluginkollektiv.org/test/"},"threatEntryMetadata":{"entries":[{"key":"malware_threat_type","value":"landing"}]},"cacheDuration":"300.000s"}',
+					'{"cacheDuration":"300s"}',
+					$threat_response,
+					$threat_response,
 					'{"error":{"message":"Quota exceeded"}}',
 					'{"error":{"message":"Invalid API key"}}'
 				);
+		WP_Mock::userFunction( 'wp_mail' )->never();
 
 		// Specify API key.
 		$this->update_options( array( 'safe_browsing_key' => 'custom-api-key' ) );
@@ -70,20 +71,9 @@ class AntiVirus_Safebrowsing_Test extends AntiVirus_TestCase {
 
 		// Validate the request.
 		self::assertEquals(
-			'https://safebrowsing.googleapis.com/v4/threatMatches:find?key=custom-api-key',
+			'https://safebrowsing.googleapis.com/v5/urls:search?key=custom-api-key&urls=https%3A%2F%2Fantivirus.pluginkollektiv.org%2Ftest%2F&alt=json',
 			$request_url,
-			'expected call to Safe Browsing API with custom key'
-		);
-		self::assertIsArray( $request_data, 'unexpected request' );
-		$request_body = json_decode( $request_data['body'] );
-
-		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-		$entries = $request_body->threatInfo->threatEntries;
-		self::assertCount( 1, $entries, 'unexpected number of requested threat entries' );
-		self::assertEquals(
-			'https://antivirus.pluginkollektiv.org/test/',
-			$entries[0]->url,
-			'unexpected blog URL in requested threat entries'
+			'expected call to Safe Browsing API with custom key and encoded blog URL'
 		);
 
 		/*
@@ -115,7 +105,7 @@ class AntiVirus_Safebrowsing_Test extends AntiVirus_TestCase {
 		AntiVirus_SafeBrowsing::check_safe_browsing();
 
 		self::assertEquals(
-			'https://safebrowsing.googleapis.com/v4/threatMatches:find?key=custom-api-key',
+			'https://safebrowsing.googleapis.com/v5/urls:search?key=custom-api-key&urls=https%3A%2F%2Fantivirus.pluginkollektiv.org%2Ftest%2F&alt=json',
 			$request_url,
 			'expected call to Safe Browsing API with custom key'
 		);
