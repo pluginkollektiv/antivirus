@@ -1,9 +1,9 @@
 {
   "private": true,
   "devDependencies": {
-    "@wordpress/eslint-plugin": "^27.1.0",
-    "@wordpress/stylelint-config": "^26.1.0",
-    "eslint": "^10.13.0",
-    "stylelint": "^17.16.0"
+    "@wordpress/eslint-plugin": "^29.0.0",
+    "@wordpress/stylelint-config": "^28.0.1",
+    "eslint": "^10.17.0",
+    "stylelint": "^18.2.0"
   }
 }
