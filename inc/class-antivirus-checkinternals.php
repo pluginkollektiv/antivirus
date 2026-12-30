@@ -97,17 +97,18 @@ class AntiVirus_CheckInternals extends AntiVirus {
 		}
 
 		// Get file content.
-		$content = self::_get_file_content( $file );
+		$content = file_get_contents( WP_CONTENT_DIR . $file );
 
 		if ( ! $content ) {
 			return false;
 		}
 
+		// Keep the original lines for warning snippets and dismissal hashes.
+		$lines   = explode( "\n", $content );
 		$results = array();
 
-		// Loop through lines.
-		foreach ( $content as $num => $line ) {
-			$result = self::_check_file_line( $line, $num );
+		foreach ( explode( "\n", self::_strip_comments( $content ) ) as $num => $line ) {
+			$result = self::_check_file_line( $line, $num, $lines[ $num ] );
 			if ( $result ) {
 				$results[ $num ] = $result;
 			}
@@ -160,12 +161,13 @@ class AntiVirus_CheckInternals extends AntiVirus {
 	/**
 	 * Check a specific line number.
 	 *
-	 * @param string $line The line to check.
-	 * @param int    $num  Line number.
+	 * @param string $line     The line to check.
+	 * @param int    $num      Line number.
+	 * @param string $original Original line including comments.
 	 *
 	 * @return array|bool An array of matched lines or false on failure.
 	 */
-	private static function _check_file_line( string $line, int $num ) {
+	private static function _check_file_line( string $line, int $num, string $original ) {
 		// Trim value.
 		$line = trim( $line );
 
@@ -225,7 +227,7 @@ class AntiVirus_CheckInternals extends AntiVirus {
 				$string = str_replace(
 					$tag,
 					'@span@' . $tag . '@/span@',
-					self::_get_dotted_line( $line, $tag )
+					self::_get_dotted_line( trim( $original ), $tag )
 				);
 
 				// Add line to output if it's not on the whitelist.
@@ -241,14 +243,29 @@ class AntiVirus_CheckInternals extends AntiVirus {
 	}
 
 	/**
-	 * Get file contents
+	 * Replace PHP comments with whitespace while preserving line numbers.
 	 *
-	 * @param string $file File path.
+	 * @param string $content Original file contents.
 	 *
-	 * @return array An array containing all the lines of the file.
+	 * @return string File contents to scan.
 	 */
-	private static function _get_file_content( string $file ): array {
-		return file( WP_CONTENT_DIR . $file );
+	private static function _strip_comments( string $content ): string {
+		if ( ! function_exists( 'token_get_all' ) ) {
+			return $content;
+		}
+
+		$code = '';
+		foreach ( token_get_all( $content ) as $token ) {
+			if ( is_string( $token ) ) {
+				$code .= $token;
+			} elseif ( T_COMMENT === $token[0] || T_DOC_COMMENT === $token[0] ) {
+				$code .= ' ' . str_repeat( "\n", substr_count( $token[1], "\n" ) );
+			} else {
+				$code .= $token[1];
+			}
+		}
+
+		return $code;
 	}
 
 	/**

@@ -1,0 +1,15 @@
+<?php
+// Single line /* file()
+$url = 'https://example.org'; file( $url );
+//* Still a single line */ fopen()
+# fclose()
+/**
+ * readfile() and <iframe>
+ */
+fread( $handle, 1 ); /* file()
+   fopen()
+*/ fclose( $handle ); // readfile()
+$text = "/* # // file() */";
+readfile/* fopen() */( $path );
+?>
+<iframe src="about:blank"></iframe>
